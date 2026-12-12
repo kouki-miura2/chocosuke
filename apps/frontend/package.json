@@ -13,7 +13,7 @@
     "@holiday-jp/holiday_jp": "catalog:",
     "@mdi/font": "catalog:",
     "@tanstack/vue-query": "catalog:",
-    "hono": "^4.13.7",
+    "hono": "^4.13.24",
     "idb": "catalog:",
     "pinia": "^4.0.3",
     "qrcode": "catalog:",

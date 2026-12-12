@@ -71,5 +71,5 @@ Never proceed past a positive finding on your own judgment that it's "probably f
 - Never amend or rewrite a commit that's already been pushed.
 - Never invent a commit or PR message that misrepresents what changed.
 - If you're unsure whether something is a real secret or a false positive, treat it as a finding
-and ask rather than deciding unilaterally to proceed.
+  and ask rather than deciding unilaterally to proceed.
 </content>
