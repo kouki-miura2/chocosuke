@@ -11,6 +11,7 @@ import ScheduleFilter from '../components/ScheduleFilter.vue'
 import WeekList from '../components/WeekList.vue'
 import YearMonthDialog from '../components/YearMonthDialog.vue'
 import { useAppData } from '../composables/useAppData.ts'
+import { useToday } from '../composables/useToday.ts'
 import { itemsOnDay, weekAround } from '../lib/calendar.ts'
 import {
   WEEKDAYS,
@@ -18,7 +19,6 @@ import {
   formatMd,
   formatYearMonth,
   formatYmdWeekday,
-  today as todayOf,
   weekdayOf,
 } from '../lib/format.ts'
 import { useCalendarStore } from '../stores/calendar.ts'
@@ -35,7 +35,12 @@ const cursor = useCalendarStore()
 const network = useNetworkStore()
 const { width, height } = useDisplay()
 
-const today = todayOf()
+const today = useToday()
+// A new day while the calendar is open: if it was still on the old today (nothing picked, not
+// moved away), follow to the new one, so it opens on today like a fresh start.
+watch(today, (now, before) => {
+  if (cursor.selected === null && cursor.anchor === before) cursor.anchor = now
+})
 const range = selectableDateRange(new Date())
 
 const entries = computed(() =>
@@ -92,7 +97,7 @@ watch(
   () => viewState.viewMode,
   (mode) => {
     direction.value = 0
-    if (mode === 'week') cursor.anchor = cursor.selected ?? today
+    if (mode === 'week') cursor.anchor = cursor.selected ?? today.value
     weekPage.value++
   },
 )
@@ -144,12 +149,12 @@ const touchUp = (event: TouchEvent) => {
 }
 
 const goToday = () => {
-  moveTo(today)
+  moveTo(today.value)
   cursor.selected = null
 }
 
 // The selected day (today until another is picked) and its events after the schedule filter.
-const selectedDate = computed(() => cursor.selected ?? today)
+const selectedDate = computed(() => cursor.selected ?? today.value)
 const selectedSummary = computed(() => {
   const date = selectedDate.value
   const count = itemsOnDay(entries.value, date).length
@@ -158,10 +163,10 @@ const selectedSummary = computed(() => {
 // 今日 is off while today is both selected and on screen, so the button also tells which is shown.
 const showingToday = computed(
   () =>
-    selectedDate.value === today &&
+    selectedDate.value === today.value &&
     (viewState.viewMode === 'month'
-      ? cursor.anchor.slice(0, 7) === today.slice(0, 7)
-      : weekAround(cursor.anchor).includes(today)),
+      ? cursor.anchor.slice(0, 7) === today.value.slice(0, 7)
+      : weekAround(cursor.anchor).includes(today.value)),
 )
 
 const viewModes = [
@@ -194,7 +199,8 @@ const closeEvent = () => {
 }
 const eventId = computed(() => (typeof route.query.event === 'string' ? route.query.event : null))
 
-const addEvent = () => router.push({ name: 'event-new', query: { date: cursor.selected ?? today } })
+const addEvent = () =>
+  router.push({ name: 'event-new', query: { date: cursor.selected ?? today.value } })
 </script>
 
 <template>
