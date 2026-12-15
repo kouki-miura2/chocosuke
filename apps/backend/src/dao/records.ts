@@ -12,6 +12,8 @@ export interface UserRecord {
   joined_at: number | null
   /** JSON array of schedule ids. */
   schedule_order: string
+  /** PBKDF2 hash of the diary password (`diary/cipher.ts`); `null` until set. */
+  diary_password: string | null
   rev: number
   purged_rev: number
   created_at: number
@@ -84,6 +86,19 @@ export interface ImageRecord {
   width: number
   height: number
   sort_order: number
+  created_at: number
+  updated_at: number
+  rev: number
+  deleted_at: number | null
+}
+
+/** One day's diary entry; `body` is encrypted by the API (docs/spec.md "日記"). */
+export interface DiaryRecord {
+  id: string
+  /** users.id: diaries are personal data only. */
+  owner_id: string
+  date: string
+  body: string
   created_at: number
   updated_at: number
   rev: number

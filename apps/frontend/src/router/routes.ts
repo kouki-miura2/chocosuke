@@ -58,6 +58,13 @@ export const routes: RouteRecordRaw[] = [
     props: true,
   },
   {
+    // The diary of one day (docs/spec.md "日記"), `YYYY-MM-DD`.
+    path: '/diary/:date',
+    name: 'diary',
+    component: () => import('../views/DiaryView.vue'),
+    props: true,
+  },
+  {
     path: '/schedules',
     name: 'schedules',
     component: () => import('../views/SchedulesView.vue'),

@@ -12,6 +12,7 @@ const user = (fields: Partial<User> = {}): User => ({
   memberName: null,
   joinedAt: null,
   scheduleOrder: ['s1'],
+  diaryPassword: null,
   rev: 10,
   purgedRev: 4,
   createdAt: 0,
@@ -37,6 +38,7 @@ const setup = (me: User) => {
     topics: [],
     events: [],
     images: [],
+    diaries: [],
   }))
   const store = {
     findUser: async () => me,

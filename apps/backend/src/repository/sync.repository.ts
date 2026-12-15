@@ -1,12 +1,13 @@
 import type { SyncDao } from '../dao/sync.interface.ts'
 import { camelize } from './case.ts'
-import type { Event, EventImage, Owner, Schedule, Topic } from './store.repository.ts'
+import type { Diary, Event, EventImage, Owner, Schedule, Topic } from './store.repository.ts'
 
 export interface Changes {
   schedules: Schedule[]
   topics: Topic[]
   events: Event[]
   images: EventImage[]
+  diaries: Diary[]
 }
 
 export interface SyncRepository {
@@ -22,6 +23,7 @@ export const createSyncRepository = (dao: SyncDao): SyncRepository => ({
       topics: changes.topics.map(camelize),
       events: changes.events.map(camelize),
       images: changes.images.map(camelize),
+      diaries: changes.diaries.map(camelize),
     }
   },
 })

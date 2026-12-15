@@ -1,7 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { type Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { deleteCookie, setCookie } from 'hono/cookie'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { csrf } from 'hono/csrf'
 import { HTTPException } from 'hono/http-exception'
 import { LIMITS, TERMS_VERSION, createLogger } from 'utils'
@@ -14,9 +14,11 @@ import {
   type SessionCodec,
   sessionMaxAgeSeconds,
 } from './auth/session.ts'
+import { DIARY_COOKIE, diaryUnlockMaxAgeSeconds } from './diary/cipher.ts'
 import { AppError, ERROR_STATUS } from './errors.ts'
 import type { AuthGuard, AuthenticatedUser } from './repository/auth-guard.interface.ts'
 import type { AccountService } from './service/account.service.ts'
+import type { DiaryService } from './service/diary.service.ts'
 import type { EventService } from './service/event.service.ts'
 import type { GroupService } from './service/group.service.ts'
 import type { ImageService } from './service/image.service.ts'
@@ -24,6 +26,11 @@ import type { PushService } from './service/push.service.ts'
 import type { ScheduleService } from './service/schedule.service.ts'
 import type { SyncService } from './service/sync.service.ts'
 import {
+  diaryBodySchema,
+  diaryPasswordSchema,
+  diaryResetSchema,
+  diarySchema,
+  diaryUnlockSchema,
   endpointSchema,
   eventSchema,
   groupNameSchema,
@@ -54,6 +61,7 @@ export interface AppDependencies {
   imageService: ImageService
   groupService: GroupService
   syncService: SyncService
+  diaryService: DiaryService
   pushService: PushService
   /** Template reference, still used by the template frontend; delete with it. */
   google: GoogleVerifier
@@ -115,7 +123,30 @@ export const createApp = (deps: AppDependencies) => {
     })
   }
 
-  const endSession = (c: Context) => deleteCookie(c, SESSION_COOKIE, { path: '/', secure: true })
+  /** Ends the session, and with it this device's diary unlock. */
+  const endSession = (c: Context) => {
+    deleteCookie(c, SESSION_COOKIE, { path: '/', secure: true })
+    deleteCookie(c, DIARY_COOKIE, { path: '/api', secure: true })
+  }
+
+  /** Remembers on this device, for `LIMITS.diaryUnlockDays` days, that the diary password was given. */
+  const unlockDiary = (c: Context, token: string) =>
+    setCookie(c, DIARY_COOKIE, token, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Strict',
+      path: '/api',
+      maxAge: diaryUnlockMaxAgeSeconds,
+    })
+
+  /** The signed-in user's id, if this device has unlocked their diary; `DIARY_LOCKED` otherwise. */
+  const unlockedUserIdOf = async (c: Context<{ Variables: Variables }>) => {
+    const userId = userIdOf(c)
+    if (!(await deps.diaryService.isUnlocked(userId, getCookie(c, DIARY_COOKIE)))) {
+      throw new AppError('DIARY_LOCKED')
+    }
+    return userId
+  }
 
   return (
     new Hono<{ Variables: Variables }>()
@@ -289,6 +320,49 @@ export const createApp = (deps: AppDependencies) => {
           // Images never change (a new image gets a new id), and are only for this user.
           'Cache-Control': 'private, max-age=31536000, immutable',
         })
+      })
+
+      // Diary (docs/spec.md "日記"): encrypted by the API. Saving, deleting and reading need the
+      // unlock cookie the password gives; reading decrypts what the device sends, with no DB read.
+      .put('/me/diary-password', valid('json', diaryPasswordSchema), async (c) => {
+        const { password, currentPassword } = c.req.valid('json')
+        unlockDiary(c, await deps.diaryService.setPassword(userIdOf(c), password, currentPassword))
+        return c.json({ ok: true })
+      })
+      // A forgotten password: signing in to Google again as the same account is the proof.
+      .post('/me/diary-password/reset', valid('json', diaryResetSchema), async (c) => {
+        const { credential, password } = c.req.valid('json')
+        const googleSub = await deps.google.verify(credential)
+        if (!googleSub) throw new AppError('REAUTH_FAILED')
+        unlockDiary(c, await deps.diaryService.resetPassword(userIdOf(c), googleSub, password))
+        return c.json({ ok: true })
+      })
+      .get('/diaries/unlock', async (c) =>
+        c.json({
+          unlocked: await deps.diaryService.isUnlocked(userIdOf(c), getCookie(c, DIARY_COOKIE)),
+        }),
+      )
+      .post('/diaries/unlock', valid('json', diaryUnlockSchema), async (c) => {
+        unlockDiary(c, await deps.diaryService.unlock(userIdOf(c), c.req.valid('json').password))
+        return c.json({ ok: true })
+      })
+      .put('/diaries/:date', valid('json', diarySchema), async (c) => {
+        const userId = await unlockedUserIdOf(c)
+        await deps.diaryService.saveDiary(userId, c.req.param('date'), c.req.valid('json').text)
+        return c.json({ ok: true })
+      })
+      .delete('/diaries/:date', async (c) => {
+        await deps.diaryService.deleteDiary(await unlockedUserIdOf(c), c.req.param('date'))
+        return c.json({ ok: true })
+      })
+      .post('/diaries/:date/decrypt', valid('json', diaryBodySchema), async (c) => {
+        const userId = await unlockedUserIdOf(c)
+        const text = await deps.diaryService.decrypt(
+          userId,
+          c.req.param('date'),
+          c.req.valid('json').body,
+        )
+        return c.json({ text })
       })
 
       // Group (docs/spec.md "グループ")

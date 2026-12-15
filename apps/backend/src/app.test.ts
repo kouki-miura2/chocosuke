@@ -6,6 +6,7 @@ import { createSessionCodec } from './auth/session.ts'
 import { AppError } from './errors.ts'
 import type { AuthGuard } from './repository/auth-guard.interface.ts'
 import { createSessionAuthGuard } from './repository/auth-guard.session.ts'
+import type { DiaryService } from './service/diary.service.ts'
 import type { EventService } from './service/event.service.ts'
 
 const session = createSessionCodec('test-secret')
@@ -25,6 +26,7 @@ const createTestApp = (overrides: Partial<AppDependencies> = {}) =>
     imageService: stubs(),
     groupService: stubs(),
     syncService: stubs(),
+    diaryService: stubs(),
     pushService: stubs(),
     google: stubs(),
     session,
@@ -180,6 +182,35 @@ test('takes only http(s) event URLs, and no URL from an older app', async () => 
     'https://example.com/matsuri',
     null,
   ])
+})
+
+test('diary entries need the unlock cookie the password gives', async () => {
+  const saveDiary = vi.fn<DiaryService['saveDiary']>(async () => {})
+  const isUnlocked = vi.fn<DiaryService['isUnlocked']>(async (_, token) => token === 'unlock-token')
+  const unlock = vi.fn<DiaryService['unlock']>(async () => 'unlock-token')
+  const app = createTestApp({ diaryService: stubs({ saveDiary, isUnlocked, unlock }) })
+  const cookie = await cookieFor()
+  const put = (cookies: string) =>
+    app.request('/api/diaries/2026-10-05', { ...json({ text: '晴れ' }, cookies), method: 'PUT' })
+
+  const locked = await put(cookie)
+  expect(locked.status).toBe(403)
+  expect(await locked.json()).toEqual({ error: 'DIARY_LOCKED' })
+
+  const unlocked = await app.request('/api/diaries/unlock', json({ password: 'pw' }, cookie))
+  const setCookie = unlocked.headers.get('set-cookie') ?? ''
+  expect(setCookie).toMatch(/^diary=unlock-token;/)
+  expect(setCookie).toMatch(/HttpOnly/)
+  expect(setCookie).toMatch(/Path=\/api/)
+
+  expect((await put(`${cookie}; diary=unlock-token`)).status).toBe(200)
+  expect(saveDiary).toHaveBeenCalledWith('u1', '2026-10-05', '晴れ')
+})
+
+test('logging out also ends the diary unlock', async () => {
+  const res = await createTestApp().request('/api/auth/logout', json({}, await cookieFor()))
+
+  expect(res.headers.getSetCookie().some((value) => value.startsWith('diary=;'))).toBe(true)
 })
 
 test('hides unexpected errors behind a 500', async () => {

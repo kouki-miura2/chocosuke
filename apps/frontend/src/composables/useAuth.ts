@@ -45,7 +45,10 @@ export const useAuth = () => {
     },
   })
 
-  /** Signs out, keeping the local DB for the next sign-in but no longer showing it. */
+  /**
+   * Signs out, keeping the local DB for the next sign-in but no longer showing it. The API also
+   * ends the diary unlock, so the next person on this device has to enter the diary password.
+   */
   const signOut = useMutation({
     mutationFn: async () => {
       await call(apiClient.api.auth.logout.$post())

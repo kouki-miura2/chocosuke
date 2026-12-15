@@ -14,6 +14,7 @@ const user: User = {
   memberName: '太郎',
   joinedAt: 0,
   scheduleOrder: [],
+  diaryPassword: null,
   rev: 0,
   purgedRev: 0,
   createdAt: 0,

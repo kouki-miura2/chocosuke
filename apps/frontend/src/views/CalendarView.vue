@@ -102,10 +102,11 @@ watch(
   },
 )
 
-// Tapping a day of the week view selects it and recenters the 7 days on it.
+// Tapping a day of the week view selects it, recenters the 7 days on it and opens its sheet.
 const selectWeekDay = (date: string) => {
   cursor.selected = date
   cursor.anchor = date
+  if (!sidePanel.value) daySheet.value = true
 }
 
 // Swipes (docs/spec.md "カレンダー > 画面"), through `step` so never past the dates that can be
@@ -185,8 +186,12 @@ const sidePanel = computed(() => width.value >= 600 && width.value > height.valu
 const daySheet = ref(false)
 const selectDay = (date: string) => {
   cursor.selected = date
-  if (!sidePanel.value && viewState.viewMode === 'month') daySheet.value = true
+  if (!sidePanel.value) daySheet.value = true
 }
+// The diary only on a device that turned it on in the settings (marks included).
+const diaryDates = computed(() =>
+  viewState.diaryEnabled ? app.diaryDates.value : new Set<string>(),
+)
 
 const openEvent = (id: string) => {
   daySheet.value = false
@@ -201,6 +206,11 @@ const eventId = computed(() => (typeof route.query.event === 'string' ? route.qu
 
 const addEvent = () =>
   router.push({ name: 'event-new', query: { date: cursor.selected ?? today.value } })
+// The diary opens offline too: reading needs only the local data.
+const openDiary = (date: string = cursor.selected ?? today.value) => {
+  daySheet.value = false
+  void router.push({ name: 'diary', params: { date } })
+}
 </script>
 
 <template>
@@ -276,6 +286,7 @@ const addEvent = () =>
             :selected="cursor.selected"
             :week-start="viewState.weekStart"
             :month-style="viewState.monthStyle"
+            :diary-dates="diaryDates"
             @select-day="selectDay"
           />
           <WeekList
@@ -284,44 +295,66 @@ const addEvent = () =>
             :entries="entries"
             :center="cursor.anchor"
             :today="today"
+            :diary-dates="diaryDates"
             @open="openEvent"
+            @open-diary="openDiary"
             @select-day="selectWeekDay"
           />
         </transition>
       </div>
       <aside v-if="sidePanel" class="calendar__side">
-        <h3 class="calendar__side-title">{{ formatYmdWeekday(cursor.selected ?? today) }}</h3>
-        <DayEventList :entries="entries" :date="cursor.selected ?? today" @open="openEvent" />
-      </aside>
-    </div>
-
-    <v-btn
-      class="calendar__fab"
-      icon="mdi-plus"
-      color="primary-container"
-      size="44"
-      rounded="lg"
-      elevation="4"
-      aria-label="イベントを登録"
-      :disabled="network.offline"
-      @click="addEvent"
-    />
-
-    <v-bottom-sheet v-model="daySheet">
-      <v-card :title="cursor.selected ? formatYmdWeekday(cursor.selected) : ''">
-        <!-- Straight from the picked day to a new event on it, without closing the sheet first. -->
-        <template #append>
+        <div class="day-sheet__header day-sheet__header--side">
+          <h3 class="day-sheet__title">{{ formatYmdWeekday(cursor.selected ?? today) }}</h3>
+          <v-btn
+            v-if="viewState.diaryEnabled"
+            variant="text"
+            color="primary"
+            size="small"
+            prepend-icon="mdi-notebook-edit-outline"
+            text="日記"
+            @click="openDiary()"
+          />
           <v-btn
             variant="tonal"
             color="primary"
             size="small"
             prepend-icon="mdi-plus"
-            text="イベント追加"
+            text="イベント"
             :disabled="network.offline"
             @click="addEvent"
           />
-        </template>
-        <v-card-text>
+        </div>
+        <DayEventList :entries="entries" :date="cursor.selected ?? today" @open="openEvent" />
+      </aside>
+    </div>
+
+    <!-- Adding happens here, from the picked day: its diary and a new event on it. -->
+    <v-bottom-sheet v-model="daySheet">
+      <v-card>
+        <div class="day-sheet__header">
+          <h3 class="day-sheet__title">
+            {{ cursor.selected ? formatYmdWeekday(cursor.selected) : '' }}
+          </h3>
+          <v-btn
+            v-if="viewState.diaryEnabled"
+            variant="text"
+            color="primary"
+            size="small"
+            prepend-icon="mdi-notebook-edit-outline"
+            text="日記"
+            @click="openDiary()"
+          />
+          <v-btn
+            variant="tonal"
+            color="primary"
+            size="small"
+            prepend-icon="mdi-plus"
+            text="イベント"
+            :disabled="network.offline"
+            @click="addEvent"
+          />
+        </div>
+        <v-card-text class="pt-0">
           <DayEventList
             v-if="cursor.selected"
             :entries="entries"
@@ -419,15 +452,6 @@ const addEvent = () =>
   min-width: 0;
 }
 
-/* Above the bottom navigation (docs/spec.md "カレンダー > 画面": FAB at the bottom right), its right
-   edge lined up with 今日 and the month/week toggle (12px from the edge). */
-.calendar__fab {
-  position: fixed;
-  right: 12px;
-  bottom: calc(var(--v-layout-bottom, 56px) + 12px);
-  z-index: 5;
-}
-
 .calendar__body {
   display: flex;
   flex: 1;
@@ -492,8 +516,30 @@ const addEvent = () =>
   border-left: 1px solid #e3e5ea;
 }
 
-.calendar__side-title {
-  margin-bottom: 8px;
+/* The day's date stays whole (never cut to …) beside its 日記・イベント buttons; on a phone too
+   narrow for one line, the buttons wrap below it. */
+.day-sheet__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 12px 8px 12px 16px;
+}
+
+.day-sheet__header--side {
+  padding: 0 0 8px;
+}
+
+.day-sheet__title {
+  flex: 1 0 auto;
+  margin-right: 4px;
+  font-size: 17px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.day-sheet__header--side .day-sheet__title {
   font-size: 16px;
 }
 </style>

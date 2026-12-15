@@ -1,4 +1,4 @@
-# Chocosuke - チョコスケ
+# README.md
 
 Calendar-based schedule management app.  
 チョコスケ - 家族で共有するカレンダーアプリ。
@@ -88,6 +88,20 @@ vp run -t backend-worker#build
 ```bash
 vp run backend-worker#deploy
 ```
+
+Secrets (`wrangler secret put <NAME>` in `apps/backend-worker`; locally in `apps/backend-worker/.dev.vars`):
+`SESSION_SECRET` (required), `GOOGLE_CLIENT_ID` (also `VITE_GOOGLE_WEB_CLIENT_ID` in `apps/frontend/.env.local`),
+`VAPID_PUBLIC_KEY` (also `VITE_VAPID_PUBLIC_KEY`), `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, and
+`DIARY_SECRET` (the seed of every diary key, e.g. `openssl rand -base64 32`; never change it once diaries are stored).
+
+### DIARY_SECRET の設定
+
+日記の保存と参照には `DIARY_SECRET` の設定が必要です。値には長いランダム値（例: `openssl rand -base64 32` で生成した値）を使用してください。
+
+- ローカル: `apps/backend-worker/.dev.vars` に `DIARY_SECRET=<生成した値>` を設定します。
+- 本番: `apps/backend-worker` ディレクトリで `wrangler secret put DIARY_SECRET` を実行し、値を設定します。
+- 未設定のあいだ、日記の保存と参照はエラーになります。
+- **一度日記を保存したら、この値は変更も紛失もできません。** 値が変わると全員の日記が読めなくなるため、安全な場所に控えて保管してください。
 
 - Regenerate Workers binding types:
 

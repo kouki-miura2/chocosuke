@@ -11,6 +11,8 @@ export interface ViewState {
   monthStyle: 'bar' | 'dot'
   /** 0 = Sunday, 1 = Monday. */
   weekStart: 0 | 1
+  /** Diary on this device (docs/spec.md "日記 > 利用"): off until turned on in the settings. */
+  diaryEnabled: boolean
 }
 
 export const defaultViewState = (): ViewState => ({
@@ -18,6 +20,7 @@ export const defaultViewState = (): ViewState => ({
   hiddenScheduleIds: [],
   monthStyle: 'bar',
   weekStart: 0,
+  diaryEnabled: false,
 })
 
 export const useViewStateStore = defineStore('viewState', () => {

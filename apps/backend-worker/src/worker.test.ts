@@ -18,6 +18,7 @@ const app = () =>
       DB: env.db,
       IMAGES: env.bucket,
       SESSION_SECRET: 'test-secret',
+      DIARY_SECRET: 'test-diary-secret',
     } as WorkerEnv,
     {
       runtime: { now: () => clock, newId: () => crypto.randomUUID() },
@@ -47,13 +48,22 @@ type Body = Record<string, any>
 /** Registers (agreeing to the terms) as the Google account `sub`, returning an API caller. */
 const signIn = async (sub: string) => {
   const { app: api } = app()
-  const cookieOf = (res: Response) => (res.headers.get('set-cookie') ?? '').split(';')[0]
+  // A cookie jar, like the browser's: the session, and the diary unlock once given.
+  const jar = new Map<string, string>()
+  const keep = (res: Response) => {
+    for (const header of res.headers.getSetCookie()) {
+      const [name, value] = header.split(';')[0].split('=')
+      if (value) jar.set(name, value)
+      else jar.delete(name)
+    }
+  }
+  const cookies = () => [...jar].map(([name, value]) => `${name}=${value}`).join('; ')
   const register = await api.request('/api/auth/register', {
     method: 'POST',
     headers: { ...sameOrigin, 'content-type': 'application/json' },
     body: JSON.stringify({ credential: sub, termsVersion: TERMS_VERSION }),
   })
-  const cookie = cookieOf(register)
+  keep(register)
 
   const call = async (
     method: string,
@@ -64,11 +74,12 @@ const signIn = async (sub: string) => {
       method,
       headers: {
         ...sameOrigin,
-        cookie,
+        cookie: cookies(),
         ...(body !== undefined && { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
+    keep(res)
     const isJson = res.headers.get('content-type')?.startsWith('application/json')
     return { status: res.status, body: isJson ? ((await res.json()) as Body) : {} }
   }
@@ -82,7 +93,7 @@ const signIn = async (sub: string) => {
     upload: async (eventId: string, bytes: Uint8Array<ArrayBuffer>) => {
       const res = await app().app.request(`/api/events/${eventId}/images?width=10&height=20`, {
         method: 'POST',
-        headers: { ...sameOrigin, cookie, 'content-type': 'image/jpeg' },
+        headers: { ...sameOrigin, cookie: cookies(), 'content-type': 'image/jpeg' },
         body: bytes,
       })
       return { status: res.status, body: (await res.json()) as Body }
@@ -393,4 +404,77 @@ test('withdrawal deletes personal data and ends access', async () => {
   // Signing in again with the same Google account starts over as a new user.
   const again = await signIn('alice')
   expect((await again.get('/api/sync')).body.personal.schedules).toEqual([])
+})
+
+test('diaries: password, encrypted entries in the personal sync, decrypting, reset of the unlock', async () => {
+  const alice = await signIn('alice')
+  const sync = syncer(alice)
+  expect((await sync()).personal).toMatchObject({ diaryPasswordSet: false, diaries: [] })
+
+  // Locked until a password is set (which unlocks this device).
+  expect((await alice.put(`/api/diaries/${today()}`, { text: '晴れ' })).status).toBe(403)
+  expect(
+    (await alice.put('/api/me/diary-password', { password: 'pw', currentPassword: null })).status,
+  ).toBe(200)
+  expect((await alice.get('/api/diaries/unlock')).body).toEqual({ unlocked: true })
+
+  expect((await alice.put(`/api/diaries/${today()}`, { text: '晴れ' })).status).toBe(200)
+  expect((await alice.put(`/api/diaries/${today()}`, { text: '雨' })).status).toBe(200)
+  const delta = await sync()
+  expect(delta.personal.diaryPasswordSet).toBe(true)
+  expect(delta.personal.diaries).toEqual([
+    expect.objectContaining({ date: today(), deletedAt: null }),
+  ])
+  const body = delta.personal.diaries[0].body as string
+  expect(body).not.toContain('雨')
+  const stored = await env.db.prepare('SELECT body FROM diaries').first<{ body: string }>()
+  expect(stored?.body).toBe(body)
+
+  expect((await alice.post(`/api/diaries/${today()}/decrypt`, { body })).body).toEqual({
+    text: '雨',
+  })
+
+  // Personal data: another user neither syncs nor decrypts it.
+  const bob = await signIn('bob')
+  expect((await syncer(bob)()).personal.diaries).toEqual([])
+  await bob.put('/api/me/diary-password', { password: 'pw', currentPassword: null })
+  expect((await bob.post(`/api/diaries/${today()}/decrypt`, { body })).status).toBe(400)
+
+  // Changing the password needs the current one; the entries stay readable.
+  expect(
+    (await alice.put('/api/me/diary-password', { password: 'pw2', currentPassword: 'x' })).status,
+  ).toBe(403)
+  expect(
+    (await alice.put('/api/me/diary-password', { password: 'pw2', currentPassword: 'pw' })).status,
+  ).toBe(200)
+  expect((await alice.post(`/api/diaries/${today()}/decrypt`, { body })).body.text).toBe('雨')
+
+  // A forgotten password: signing in to Google again as the same account resets it; the entries
+  // stay readable. Another Google account can't.
+  expect(
+    (await alice.post('/api/me/diary-password/reset', { credential: 'bob', password: 'x' })).status,
+  ).toBe(403)
+  expect(
+    (await alice.post('/api/me/diary-password/reset', { credential: 'alice', password: 'pw3' }))
+      .status,
+  ).toBe(200)
+  expect((await alice.post(`/api/diaries/${today()}/decrypt`, { body })).body.text).toBe('雨')
+
+  // Logging out locks it; the password unlocks it again.
+  await alice.post('/api/auth/logout')
+  const again = await signIn('alice')
+  expect((await again.post(`/api/diaries/${today()}/decrypt`, { body })).status).toBe(403)
+  expect((await again.post('/api/diaries/unlock', { password: 'pw2' })).status).toBe(403)
+  expect((await again.post('/api/diaries/unlock', { password: 'pw3' })).status).toBe(200)
+  expect((await again.post(`/api/diaries/${today()}/decrypt`, { body })).body.text).toBe('雨')
+
+  expect((await again.delete(`/api/diaries/${today()}`)).status).toBe(200)
+  expect((await syncer(again)()).personal.diaries).toEqual([])
+
+  await again.put(`/api/diaries/${today()}`, { text: '最後' })
+  await again.delete('/api/me')
+  const live = await env.db
+    .prepare('SELECT COUNT(*) AS n FROM diaries WHERE deleted_at IS NULL')
+    .first<{ n: number }>()
+  expect(live?.n).toBe(0)
 })

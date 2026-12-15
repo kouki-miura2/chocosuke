@@ -1,7 +1,7 @@
 import type { DueEventRecord, JobDao } from 'backend/src/dao/job.interface.ts'
 import type { PushSubscriptionRecord } from 'backend/src/dao/records.ts'
 
-const syncedTables = ['event_images', 'events', 'topics', 'schedules'] as const
+const syncedTables = ['event_images', 'events', 'topics', 'schedules', 'diaries'] as const
 
 export const createJobDao = (db: D1Database): JobDao => {
   const run = async (statements: D1PreparedStatement[]) => {

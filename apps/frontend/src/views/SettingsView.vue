@@ -5,7 +5,9 @@ import { useRouter } from 'vue-router'
 import { version } from '../../../../package.json'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import CsvDialog from '../components/CsvDialog.vue'
+import DiaryPasswordDialog from '../components/DiaryPasswordDialog.vue'
 import { useAccountMutations } from '../composables/useAccountMutations.ts'
+import { useAppData } from '../composables/useAppData.ts'
 import { useAuth } from '../composables/useAuth.ts'
 import { needsHomeScreen, pushSupported, usePush, vapidPublicKey } from '../composables/usePush.ts'
 import { usePwaInstall } from '../composables/usePwaInstall.ts'
@@ -49,6 +51,9 @@ const install = async () => {
 }
 
 const csvOpen = ref(false)
+const app = useAppData()
+const diaryPasswordSet = computed(() => app.data.value.diaryPasswordSet)
+const diaryPasswordOpen = ref(false)
 const confirming = ref<'logout' | 'clear' | 'withdraw' | null>(null)
 
 const logout = async () => {
@@ -122,6 +127,23 @@ const leave = async () => {
       </v-list-item>
     </v-list>
 
+    <h2 class="settings__heading">日記</h2>
+    <v-list class="settings__group">
+      <v-list-item title="日記機能を使用する" subtitle="この端末のカレンダーに日記を表示します">
+        <template #append>
+          <v-switch v-model="viewState.diaryEnabled" color="primary" hide-details inset />
+        </template>
+      </v-list-item>
+      <v-list-item
+        v-if="viewState.diaryEnabled"
+        prepend-icon="mdi-lock-reset"
+        title="日記のパスワードを変更"
+        :subtitle="diaryPasswordSet ? undefined : 'パスワードは初めて日記を書くときに設定します'"
+        :disabled="!diaryPasswordSet || network.offline"
+        @click="diaryPasswordOpen = true"
+      />
+    </v-list>
+
     <h2 class="settings__heading">データ</h2>
     <v-list class="settings__group">
       <v-list-item
@@ -177,6 +199,7 @@ const leave = async () => {
     </v-list>
 
     <CsvDialog v-model="csvOpen" />
+    <DiaryPasswordDialog v-model="diaryPasswordOpen" />
     <v-dialog
       :model-value="installGuide !== null"
       max-width="400"

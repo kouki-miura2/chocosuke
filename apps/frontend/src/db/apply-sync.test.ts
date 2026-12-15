@@ -28,6 +28,7 @@ const unit = (rev: number, full: boolean, schedules: Schedule[]) => ({
   topics: [],
   events: [],
   images: [],
+  diaries: [],
 })
 
 const groupInfo = (id: string) => ({
@@ -41,6 +42,7 @@ test('stores a full sync, then a delta that updates and deletes by id', async ()
     groupId: null,
     personal: {
       ...unit(2, true, [schedule('a', 'u1'), schedule('b', 'u1')]),
+      diaryPasswordSet: false,
       scheduleOrder: ['b', 'a'],
     },
     group: null,
@@ -53,6 +55,7 @@ test('stores a full sync, then a delta that updates and deletes by id', async ()
         schedule('a', 'u1', { name: '仕事' }),
         schedule('b', 'u1', { deletedAt: 5 }),
       ]),
+      diaryPasswordSet: false,
       scheduleOrder: ['a'],
     },
     group: null,
@@ -64,11 +67,50 @@ test('stores a full sync, then a delta that updates and deletes by id', async ()
   expect(syncQuery(data)).toEqual({ personalRev: '3' })
 })
 
+test('stores the diary key and the diaries of the personal unit', async () => {
+  const db = await freshDb()
+  const diary = (fields: object) => ({
+    id: 'd1',
+    ownerId: 'u1',
+    date: '2026-10-05',
+    body: 'YQ==',
+    createdAt: 1,
+    updatedAt: 1,
+    rev: 1,
+    deletedAt: null,
+    ...fields,
+  })
+  const personal = (rev: number, diaries: object[]) => ({
+    ...unit(rev, rev === 1, []),
+    diaries,
+    scheduleOrder: [],
+    diaryPasswordSet: true,
+  })
+
+  await applySync(db, 'u1', {
+    groupId: null,
+    personal: personal(1, [diary({})]),
+    group: null,
+  } as SyncResponse)
+  expect(await readAll(db)).toMatchObject({ diaryPasswordSet: true, diaries: [diary({})] })
+
+  await applySync(db, 'u1', {
+    groupId: null,
+    personal: personal(2, [diary({ deletedAt: 2 })]),
+    group: null,
+  } as SyncResponse)
+  expect((await readAll(db)).diaries).toEqual([])
+})
+
 test('signing out keeps the data, and the next sync shows it again', async () => {
   const db = await freshDb()
   const response = {
     groupId: null,
-    personal: { ...unit(1, true, [schedule('a', 'u1')]), scheduleOrder: [] },
+    personal: {
+      ...unit(1, true, [schedule('a', 'u1')]),
+      scheduleOrder: [],
+      diaryPasswordSet: false,
+    },
     group: null,
   } as SyncResponse
   await applySync(db, 'u1', response)
@@ -89,7 +131,11 @@ test('signing out keeps the data, and the next sync shows it again', async () =>
 
 test('a full unit replaces what the device held of it', async () => {
   const db = await freshDb()
-  const personal = (schedules: Schedule[]) => ({ ...unit(1, true, schedules), scheduleOrder: [] })
+  const personal = (schedules: Schedule[]) => ({
+    ...unit(1, true, schedules),
+    scheduleOrder: [],
+    diaryPasswordSet: false,
+  })
   await applySync(db, 'u1', {
     groupId: null,
     personal: personal([schedule('old', 'u1')]),
@@ -127,7 +173,11 @@ test('clearAll empties records and state', async () => {
   const db = await freshDb()
   await applySync(db, 'u1', {
     groupId: null,
-    personal: { ...unit(1, true, [schedule('a', 'u1')]), scheduleOrder: [] },
+    personal: {
+      ...unit(1, true, [schedule('a', 'u1')]),
+      scheduleOrder: [],
+      diaryPasswordSet: false,
+    },
     group: null,
   } as SyncResponse)
 

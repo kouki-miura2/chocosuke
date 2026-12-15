@@ -1,5 +1,6 @@
 import type { ReadDao } from '../dao/read.interface.ts'
 import type {
+  DiaryRecord,
   EventRecord,
   GroupRecord,
   ImageRecord,
@@ -20,6 +21,7 @@ export type Schedule = Camelize<ScheduleRecord>
 export type Topic = Camelize<TopicRecord>
 export type Event = Camelize<EventRecord>
 export type EventImage = Camelize<ImageRecord>
+export type Diary = Camelize<DiaryRecord>
 
 /** Reads (live rows, see `ReadDao`) and atomic writes for the app's own data. */
 export interface StoreRepository {
@@ -41,6 +43,7 @@ export interface StoreRepository {
   findImage: (id: string) => Promise<EventImage | null>
   listImages: (eventId: string) => Promise<EventImage[]>
   sumImageBytes: (ownerId: string) => Promise<number>
+  findDiary: (ownerId: string, date: string) => Promise<Diary | null>
   /** See `WriteDao.commit`. Build the mutations with the helpers below. */
   commit: (bumps: Owner[], mutations: Mutation[]) => Promise<number[]>
 }
@@ -71,6 +74,7 @@ export const createStoreRepository = (read: ReadDao, write: WriteDao): StoreRepo
   findImage: async (id) => orNull(await read.findImage(id), camelize),
   listImages: async (eventId) => (await read.listImages(eventId)).map(camelize),
   sumImageBytes: (ownerId) => read.sumImageBytes(ownerId),
+  findDiary: async (ownerId, date) => orNull(await read.findDiary(ownerId, date), camelize),
   commit: (bumps, mutations) => write.commit(bumps, mutations),
 })
 
@@ -94,7 +98,7 @@ export const update = (table: Table, where: Fields, set: Fields, revOf?: Owner):
   revOf,
 })
 
-type SyncedTable = 'schedules' | 'topics' | 'events' | 'event_images'
+type SyncedTable = 'schedules' | 'topics' | 'events' | 'event_images' | 'diaries'
 
 /** Logically deletes the live rows of a synced table matching `where`. */
 export const softDelete = (

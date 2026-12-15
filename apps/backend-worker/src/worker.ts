@@ -1,6 +1,7 @@
 import { PUBLIC_PATHS, createApp } from 'backend/src/app.ts'
 import { type GoogleVerifier, createGoogleVerifier } from 'backend/src/auth/google.ts'
 import { createSessionCodec } from 'backend/src/auth/session.ts'
+import { createDiaryCipher } from 'backend/src/diary/cipher.ts'
 import { createJobs } from 'backend/src/jobs.ts'
 import { type PushSender, createWebPushSender } from 'backend/src/push/web-push.ts'
 import { createSessionAuthGuard } from 'backend/src/repository/auth-guard.session.ts'
@@ -9,6 +10,7 @@ import { createStoreRepository } from 'backend/src/repository/store.repository.t
 import { createSyncRepository } from 'backend/src/repository/sync.repository.ts'
 import { createAccountService } from 'backend/src/service/account.service.ts'
 import { type Runtime, defaultRuntime } from 'backend/src/service/context.ts'
+import { createDiaryService } from 'backend/src/service/diary.service.ts'
 import { createEventService } from 'backend/src/service/event.service.ts'
 import { createGroupService } from 'backend/src/service/group.service.ts'
 import { createImageService } from 'backend/src/service/image.service.ts'
@@ -29,6 +31,11 @@ import { createWriteDao } from './dao/write.d1.ts'
  */
 export type WorkerEnv = Env & {
   SESSION_SECRET: string
+  /**
+   * Seed of every diary key (docs/spec.md "日記 > 暗号化"). Diaries can't be saved or read while
+   * unset, and changing or losing it makes every stored entry unreadable.
+   */
+  DIARY_SECRET?: string
   GOOGLE_CLIENT_ID?: string
   VAPID_PUBLIC_KEY?: string
   VAPID_PRIVATE_KEY?: string
@@ -68,6 +75,11 @@ export const build = (env: WorkerEnv, overrides: BuildOverrides = {}) => {
     imageService: createImageService(store, images, runtime),
     groupService: createGroupService(store, runtime),
     syncService: createSyncService(store, createSyncRepository(createSyncDao(env.DB))),
+    diaryService: createDiaryService(
+      store,
+      createDiaryCipher(env.DIARY_SECRET ?? '', env.SESSION_SECRET, runtime.now),
+      runtime,
+    ),
     pushService: createPushService(store, jobRepository, runtime),
     google:
       overrides.google ??

@@ -19,7 +19,7 @@ const items = computed(() => itemsOnDay(props.entries, props.date))
     v-ripple
     class="day-list__item"
     :style="{ background: `${entry.color}17` }"
-    @click="emit('open', entry.id)"
+    @click.stop="emit('open', entry.id)"
   >
     <span class="day-list__dot" :style="{ background: entry.color }" />
     <div class="day-list__main">

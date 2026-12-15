@@ -7,7 +7,14 @@ export interface Owner {
   id: string
 }
 
-export type Table = 'users' | 'groups' | 'schedules' | 'topics' | 'events' | 'event_images'
+export type Table =
+  | 'users'
+  | 'groups'
+  | 'schedules'
+  | 'topics'
+  | 'events'
+  | 'event_images'
+  | 'diaries'
 
 export type SqlValue = string | number | null
 

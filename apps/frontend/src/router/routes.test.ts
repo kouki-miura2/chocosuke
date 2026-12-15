@@ -9,6 +9,7 @@ test('resolves each screen', () => {
   expect(router.resolve('/').name).toBe('calendar')
   expect(router.resolve('/events/e1/edit').params).toEqual({ id: 'e1' })
   expect(router.resolve('/invite/abc').name).toBe('invite')
+  expect(router.resolve('/diary/2026-10-05').params).toEqual({ date: '2026-10-05' })
   expect(router.resolve('/settings').meta.nav).toBe(true)
 })
 

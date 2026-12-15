@@ -4,6 +4,7 @@ import { AppError } from '../errors.ts'
 import {
   type StoreRepository,
   insert,
+  softDelete,
   softDeleteTree,
   update,
 } from '../repository/store.repository.ts'
@@ -98,6 +99,7 @@ export const createAccountService = (store: StoreRepository, runtime: Runtime): 
       [
         ...leave.mutations,
         ...softDeleteTree({ ownerId: user.id }, now, owner),
+        softDelete('diaries', { ownerId: user.id }, now, owner),
         update('users', { id: user.id }, { deletedAt: now }),
       ],
     )

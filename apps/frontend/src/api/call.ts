@@ -63,6 +63,12 @@ const codeMessages: Record<string, string> = {
   ALREADY_IN_GROUP: 'すでに別のグループに参加しています',
   NOT_IN_GROUP: 'グループに参加していません',
   INVITE_INVALID: '招待リンクが無効か、有効期限が切れています',
+  DIARY_LOCKED: '日記のパスワードを入力してください',
+  DIARY_PASSWORD_WRONG: 'パスワードが違います',
+  REAUTH_FAILED:
+    'Googleで本人確認できませんでした。このアプリにログインしているGoogleアカウントでログインしてください',
+  DIARY_PASSWORD_CHANGED:
+    '日記のパスワードが別の端末で設定・変更されました。もう一度お試しください',
   NETWORK: '通信できませんでした。接続を確認してください',
 }
 

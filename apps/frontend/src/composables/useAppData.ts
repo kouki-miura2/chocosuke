@@ -13,6 +13,7 @@ const emptyData: LocalData = {
   topics: [],
   events: [],
   images: [],
+  diaries: [],
 }
 
 /** An event as the calendar shows it. */
@@ -80,6 +81,9 @@ export const useAppData = () => {
     })
   })
 
+  /** Days with a diary entry, for the calendar's diary mark. */
+  const diaryDates = computed(() => new Set(data.value.diaries.map((diary) => diary.date)))
+
   return {
     sync,
     data,
@@ -93,5 +97,6 @@ export const useAppData = () => {
     isGroupOwner,
     memberName,
     calendarEntries,
+    diaryDates,
   }
 }

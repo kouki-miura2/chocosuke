@@ -24,6 +24,8 @@ const props = defineProps<{
   selected: string | null
   weekStart: 0 | 1
   monthStyle: 'bar' | 'dot'
+  /** Days with a diary entry: a mark at the bottom of the cell. */
+  diaryDates: Set<string>
 }>()
 const emit = defineEmits<{ selectDay: [date: string] }>()
 
@@ -54,6 +56,13 @@ onBeforeUnmount(() => observer?.disconnect())
 const maxLanes = computed(() =>
   Math.max(1, Math.floor((cellHeight.value - LABEL_HEIGHT) / BAR_HEIGHT)),
 )
+// A day with a diary keeps room for its mark below the bars.
+const MARK_HEIGHT = 12
+const lanesWithMark = computed(() =>
+  Math.max(1, Math.floor((cellHeight.value - LABEL_HEIGHT - MARK_HEIGHT) / BAR_HEIGHT)),
+)
+const lanesOn = (date: string) =>
+  props.diaryDates.has(date) ? lanesWithMark.value : maxLanes.value
 
 const dayColor = (date: string) => {
   if (date.slice(0, 7) !== props.month.slice(0, 7)) return 'rgba(0,0,0,.38)'
@@ -105,7 +114,7 @@ const weekdayLabel = (weekday: number) => ['日', '月', '火', '水', '木', '�
           </template>
           <template v-else>
             <template
-              v-for="fit in [fitSegments(segmentsByDate.get(date) ?? [], maxLanes)]"
+              v-for="fit in [fitSegments(segmentsByDate.get(date) ?? [], lanesOn(date))]"
               :key="date"
             >
               <div
@@ -123,12 +132,19 @@ const weekdayLabel = (weekday: number) => ['日', '月', '火', '水', '木', '�
               <div
                 v-if="fit.more > 0"
                 class="month__more"
-                :style="{ top: `${(maxLanes - 1) * BAR_HEIGHT}px` }"
+                :style="{ top: `${(lanesOn(date) - 1) * BAR_HEIGHT}px` }"
               >
                 +{{ fit.more }}
               </div>
             </template>
           </template>
+          <v-icon
+            v-if="diaryDates.has(date)"
+            icon="mdi-notebook-outline"
+            size="11"
+            class="month__diary"
+            aria-label="日記あり"
+          />
         </div>
       </template>
     </v-calendar>
@@ -229,6 +245,13 @@ const weekdayLabel = (weekday: number) => ['日', '月', '火', '水', '木', '�
   font-size: 10px;
   font-weight: 500;
   line-height: 15px;
+}
+
+.month__diary {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  color: rgb(var(--v-theme-primary));
 }
 
 .month__dots {

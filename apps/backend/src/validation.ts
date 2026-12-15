@@ -80,6 +80,33 @@ export const groupNameSchema = z.object({ name: text(LIMITS.groupNameMaxLength) 
 
 export const memberNameSchema = z.object({ memberName: text(LIMITS.memberNameMaxLength) })
 
+/** A diary password: not trimmed (spaces are part of it), 1 to `diaryPasswordMaxLength` characters. */
+const diaryPassword = z
+  .string()
+  .min(1)
+  .refine((value) => charLength(value) <= LIMITS.diaryPasswordMaxLength)
+
+/** `currentPassword`: required once a password is set (the service checks it). */
+export const diaryPasswordSchema = z.object({
+  password: diaryPassword,
+  currentPassword: z.string().max(256).nullable(),
+})
+
+/** `credential`: the ID token of signing in to Google again. */
+export const diaryResetSchema = z.object({ credential: z.string().min(1), password: diaryPassword })
+
+export const diaryUnlockSchema = z.object({ password: z.string().min(1).max(256) })
+
+export const diarySchema = z.object({ text: text(LIMITS.diaryMaxLength) })
+
+/** A stored entry as the device holds it (base64 of IV + ciphertext), to decrypt. */
+export const diaryBodySchema = z.object({
+  body: z
+    .string()
+    .max(16 * 1024)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+})
+
 export const syncQuerySchema = z.object({
   personalRev: z.coerce.number().int().min(0).optional(),
   groupId: id.optional(),

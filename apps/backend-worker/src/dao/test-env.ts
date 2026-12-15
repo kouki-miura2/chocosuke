@@ -14,6 +14,7 @@ const migrations = readdirSync(migrationsDir)
   .map((name) => readFileSync(join(migrationsDir, name), 'utf8'))
 
 const tables = [
+  'diaries',
   'event_images',
   'events',
   'topics',

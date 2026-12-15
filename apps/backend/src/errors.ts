@@ -14,6 +14,14 @@ export const ERROR_STATUS = {
   ALREADY_IN_GROUP: 409,
   NOT_IN_GROUP: 409,
   INVITE_INVALID: 410,
+  /** The diary isn't unlocked on this device (no valid unlock cookie). */
+  DIARY_LOCKED: 403,
+  /** The diary password given doesn't match. */
+  DIARY_PASSWORD_WRONG: 403,
+  /** Resetting the diary password: the Google sign-in isn't the signed-in user's account. */
+  REAUTH_FAILED: 403,
+  /** The diary password was set or changed on another device in the meantime. */
+  DIARY_PASSWORD_CHANGED: 409,
 } as const
 
 export type ErrorCode = keyof typeof ERROR_STATUS

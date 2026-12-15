@@ -1,4 +1,10 @@
-import type { EventRecord, ImageRecord, ScheduleRecord, TopicRecord } from './records.ts'
+import type {
+  DiaryRecord,
+  EventRecord,
+  ImageRecord,
+  ScheduleRecord,
+  TopicRecord,
+} from './records.ts'
 import type { Owner } from './write.interface.ts'
 
 export interface ChangesRecord {
@@ -6,6 +12,8 @@ export interface ChangesRecord {
   topics: TopicRecord[]
   events: EventRecord[]
   images: ImageRecord[]
+  /** Personal units only; always empty for a group. */
+  diaries: DiaryRecord[]
 }
 
 export interface SyncDao {

@@ -30,7 +30,8 @@
   // No `vars`: environment-specific values are secrets (`wrangler secret put`, `.dev.vars` locally)
   // so the public repository holds none (root AGENTS.md "Public config values for the frontend").
   // Required: SESSION_SECRET. Optional (the feature is off while unset): GOOGLE_CLIENT_ID (the
-  // `aud` accepted for Google ID tokens), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
+  // `aud` accepted for Google ID tokens), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT,
+  // DIARY_SECRET (the seed of every diary key: never change it once diaries are stored).
   "observability": {
     "enabled": true,
   },

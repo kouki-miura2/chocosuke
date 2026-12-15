@@ -1,5 +1,6 @@
 import type { ReadDao } from 'backend/src/dao/read.interface.ts'
 import type {
+  DiaryRecord,
   EventRecord,
   GroupRecord,
   ImageRecord,
@@ -80,5 +81,11 @@ export const createReadDao = (db: D1Database): ReadDao => {
           ownerId,
         )
       )?.total ?? 0,
+    findDiary: (ownerId, date) =>
+      first<DiaryRecord>(
+        'SELECT * FROM diaries WHERE owner_id = ? AND date = ? AND deleted_at IS NULL',
+        ownerId,
+        date,
+      ),
   }
 }

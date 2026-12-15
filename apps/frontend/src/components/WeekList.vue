@@ -8,8 +8,18 @@ import { holidayName } from '../lib/holidays.ts'
 import DayEventList from './DayEventList.vue'
 
 // Week view (docs/spec.md "カレンダー（1週間表示）"): 7 days centered on `center`, a list per day.
-const props = defineProps<{ entries: CalendarEntry[]; center: string; today: string }>()
-const emit = defineEmits<{ open: [eventId: string]; selectDay: [date: string] }>()
+const props = defineProps<{
+  entries: CalendarEntry[]
+  center: string
+  today: string
+  /** Days with a diary entry: a mark at the right end of the row, which opens it. */
+  diaryDates: Set<string>
+}>()
+const emit = defineEmits<{
+  open: [eventId: string]
+  selectDay: [date: string]
+  openDiary: [date: string]
+}>()
 
 const days = computed(() => weekAround(props.center))
 
@@ -48,6 +58,16 @@ const dayColor = (date: string) => {
         <div v-if="holidayName(date)" class="week__holiday">{{ holidayName(date) }}</div>
         <DayEventList :entries="entries" :date="date" @open="(id) => emit('open', id)" />
       </div>
+      <v-btn
+        v-if="diaryDates.has(date)"
+        icon="mdi-notebook-outline"
+        variant="text"
+        color="primary"
+        size="32"
+        class="week__diary"
+        aria-label="日記を開く"
+        @click.stop="emit('openDiary', date)"
+      />
     </div>
   </TransitionGroup>
 </template>
@@ -119,6 +139,11 @@ const dayColor = (date: string) => {
 .week__events {
   flex: 1;
   min-width: 0;
+}
+
+.week__diary {
+  flex-shrink: 0;
+  align-self: center;
 }
 
 .week__holiday {

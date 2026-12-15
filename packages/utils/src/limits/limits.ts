@@ -74,4 +74,10 @@ export const LIMITS = {
   syncCheckIntervalMinutes: 5,
   /** Days a logically deleted record is kept before the daily cron purges it. */
   deletedRetentionDays: 14,
+  /** Max length (characters) of a diary entry. Checked in both the UI and the API. */
+  diaryMaxLength: 1000,
+  /** Max length (characters) of the diary password. Checked in both the UI and the API. */
+  diaryPasswordMaxLength: 20,
+  /** Days the diary stays unlocked on a device after its password is entered (the unlock cookie). */
+  diaryUnlockDays: 7,
 } as const

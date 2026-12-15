@@ -61,6 +61,7 @@ export const applySync = async (db: LocalDb, userId: string, response: SyncRespo
     await applyUnit(userId, response.personal)
     next.personalRev = response.personal.rev
     next.scheduleOrder = response.personal.scheduleOrder
+    next.diaryPasswordSet = response.personal.diaryPasswordSet
   }
   if (response.group && response.groupId) {
     await applyUnit(response.groupId, response.group)

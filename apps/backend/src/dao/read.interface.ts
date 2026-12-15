@@ -1,4 +1,5 @@
 import type {
+  DiaryRecord,
   EventRecord,
   GroupRecord,
   ImageRecord,
@@ -35,4 +36,6 @@ export interface ReadDao {
   listImages: (eventId: string) => Promise<ImageRecord[]>
   /** Total bytes of an owner's (user's or group's) images. */
   sumImageBytes: (ownerId: string) => Promise<number>
+  /** A user's diary entry of `date`. */
+  findDiary: (ownerId: string, date: string) => Promise<DiaryRecord | null>
 }

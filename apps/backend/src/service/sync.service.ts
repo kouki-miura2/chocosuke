@@ -22,8 +22,8 @@ type UnitView = Omit<Changes, 'events'> & {
 export interface SyncView {
   /** The user's group now; the client drops its group data when this differs from what it holds. */
   groupId: string | null
-  /** `null` when unchanged. */
-  personal: (UnitView & { scheduleOrder: string[] }) | null
+  /** `null` when unchanged. `diaryPasswordSet`: the diary password has been set. */
+  personal: (UnitView & { scheduleOrder: string[]; diaryPasswordSet: boolean }) | null
   /** `null` when unchanged or not in a group. */
   group:
     | (UnitView & {
@@ -119,7 +119,11 @@ export const createSyncService = (store: StoreRepository, sync: SyncRepository):
 
       return {
         groupId: user.groupId,
-        personal: personal && { ...personal, scheduleOrder: user.scheduleOrder },
+        personal: personal && {
+          ...personal,
+          scheduleOrder: user.scheduleOrder,
+          diaryPasswordSet: user.diaryPassword !== null,
+        },
         group,
       }
     },
